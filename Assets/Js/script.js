@@ -1,5 +1,3 @@
-
-const API_KEY = 'YOUR_API_KEY_HERE'; // Replace with your OpenWeatherMap API key
 let isCelsius = false;
 let is24Hour = false;
 let currentWeatherData = null;
@@ -152,61 +150,27 @@ async function fetchWeatherData(city) {
         return;
     }
 
-    if (!API_KEY || API_KEY === 'YOUR_API_KEY_HERE') {
-        showError('API key not configured. Please add your OpenWeatherMap API key in the code.');
-        return;
-    }
-
     showLoading();
 
     try {
-        const currentResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/weather?q=${encodeURIComponent(city)}&appid=${API_KEY}`
-        );
+        // Fetch data via Vercel serverless function
+        const response = await fetch(`/api/weather?city=${encodeURIComponent(city)}`);
+        const data = await response.json();
 
-        if (!currentResponse.ok) {
-            if (currentResponse.status === 404) {
-                throw new Error('City not found. Please check the spelling and try again.');
-            } else if (currentResponse.status === 401) {
-                throw new Error('Invalid API key. Please check your OpenWeatherMap API key.');
-            } else if (currentResponse.status === 429) {
-                throw new Error('Too many requests. Please wait a moment and try again.');
-            } else {
-                throw new Error(`Error: ${currentResponse.status}. Please try again later.`);
-            }
+        if (!response.ok) {
+            throw new Error(data.error || 'Failed to load weather data');
         }
 
-        const currentData = await currentResponse.json();
-
-        if (!currentData || !currentData.main || !currentData.weather) {
-            throw new Error('Invalid weather data received from API');
+        if (!data.current || !data.forecast) {
+            throw new Error('Invalid weather response structure');
         }
 
-        const forecastResponse = await fetch(
-            `https://api.openweathermap.org/data/2.5/forecast?q=${encodeURIComponent(city)}&appid=${API_KEY}`
-        );
-
-        if (!forecastResponse.ok) {
-            throw new Error('Unable to fetch forecast data');
-        }
-
-        const forecastData = await forecastResponse.json();
-
-        if (!forecastData || !forecastData.list) {
-            throw new Error('Invalid forecast data received from API');
-        }
-
-        currentWeatherData = { current: currentData, forecast: forecastData };
+        currentWeatherData = data;
         displayWeatherData(currentWeatherData);
 
     } catch (error) {
         console.error('Error fetching weather data:', error);
-
-        if (error.name === 'TypeError' && error.message === 'Failed to fetch') {
-            showError('Network error. Please check your internet connection and try again.');
-        } else {
-            showError(error.message || 'An unexpected error occurred. Please try again.');
-        }
+        showError(error.message || 'An unexpected error occurred. Please try again.');
     }
 }
 
